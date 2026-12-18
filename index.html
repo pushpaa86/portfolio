@@ -187,6 +187,13 @@ h1{filter:drop-shadow(0 0 26px var(--glow));text-shadow:none}
 .cur.big{width:64px;height:64px;margin:-32px 0 0 -32px;background:rgba(233,116,81,.18)}
 @media(max-width:820px){.pwrap{max-width:340px;margin:10px auto 0}.gcard.a{left:-4%}.gcard.b{right:-4%}.gcard.c{left:-4%}.gcard.d{right:-2%}.gcard{min-width:0;padding:8px 10px}.gcard b{font-size:22px}}
 @media(max-width:520px){.gcard.b,.gcard.c,.gcard.d{display:none}.gcard.a{left:0;top:-9%}}
+
+.portrait{cursor:pointer}
+.hint{position:absolute;left:50%;bottom:-6%;translate:-50% 0;z-index:5;font-size:11px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:var(--red2);padding:8px 16px;border:1px solid var(--line);border-radius:999px;background:rgba(26,11,7,.6);backdrop-filter:blur(8px);animation:hint 2.2s ease-in-out infinite;pointer-events:none;white-space:nowrap}
+.hint::after{content:" ↓"}
+@keyframes hint{50%{translate:-50% 8px;box-shadow:0 0 30px -4px var(--red)}}
+h2.pulse{animation:tpulse 1.3s ease-out}
+@keyframes tpulse{0%{filter:drop-shadow(0 0 0 transparent)}30%{filter:drop-shadow(0 0 34px rgba(233,116,81,.95)) brightness(1.25)}100%{filter:drop-shadow(0 0 0 transparent)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style>
 </head>
@@ -228,7 +235,8 @@ h1{filter:drop-shadow(0 0 26px var(--glow));text-shadow:none}
       <span class="beam b1" aria-hidden="true"></span><span class="beam b2" aria-hidden="true"></span>
       <span class="ring" aria-hidden="true"></span><span class="ring r2" aria-hidden="true"></span>
       <div class="ground" aria-hidden="true"><i></i><i></i><i></i></div>
-      <figure class="portrait"><img id="heroimg" src="hero.webp" width="900" height="1200" alt="Portrait of Pushpanjali Mamidakula resting her chin on her hand"></figure>
+      <figure class="portrait" role="button" tabindex="0" aria-label="Explore the projects"><img id="heroimg" src="hero.webp" width="900" height="1200" alt="Portrait of Pushpanjali Mamidakula resting her chin on her hand"></figure>
+      <span class="hint" aria-hidden="true">Tap to explore</span>
     </div>
   </div>
 </header>
@@ -437,23 +445,59 @@ var fxSel=['.stat','.cards .card','.facts li','.skill','.tile','.glasscard','.po
 var items=[];
 if(!reduce){fxSel.forEach(function(s){$(s).forEach(function(el,i){el.classList.add('fx');
   var sib=el.parentNode?[].slice.call(el.parentNode.children).indexOf(el):0;
-  el.dataset.d=(s==='.tile')?(sib%4):(s==='.cards .card'?(sib%2):(s==='.stat'||s==='.skill'||s==='.facts li'?sib%4:0));
+  el.dataset.r=(sib%2?1:-1);el.dataset.d=(s==='.tile')?(sib%4):(s==='.cards .card'?(sib%2):(s==='.stat'||s==='.skill'||s==='.facts li'?sib%4:0));
   items.push(el)})})}
 var lastY=scrollY,vel=0,flashEl=D.querySelector('.flash'),prog=D.querySelector('.prog'),fl=0;
 var navLinks=$('nav ul a'),secs=navLinks.map(function(a){return D.querySelector(a.getAttribute('href'))});
 function applyFx(el,vh){
   var r=el.getBoundingClientRect();
-  var d=(+el.dataset.d||0)*vh*.035;
-  var inP=clamp((vh*.97-r.top-d)/(vh*.30),0,1);
+  var d=(+el.dataset.d||0)*vh*.04;
+  var inP=clamp((vh*.97-r.top-d)/(vh*.34),0,1);
   var outP=clamp((vh*.16-r.bottom)/(vh*.16),0,1);
-  var e=1-Math.pow(1-inP,3);
-  if(e>.995&&outP<.005){if(el._s){el.style.opacity='';el.style.filter='';el.style.translate='';el.style.scale='';el._s=0}return}
+  var e=1-Math.pow(1-inP,3),dir=(+el.dataset.r||0);
+  if(e>.995&&outP<.005){if(el._s){el.style.opacity='';el.style.filter='';el.style.translate='';el.style.scale='';el.style.rotate='';el._s=0}return}
   el._s=1;
   el.style.opacity=(e*(1-outP)).toFixed(3);
-  el.style.scale=((.9+.1*e)*(1+.07*outP)).toFixed(4);
-  el.style.translate='0 '+(((1-e)*54)-outP*28).toFixed(1)+'px';
-  el.style.filter='blur('+(((1-e)*7)+outP*7).toFixed(1)+'px)';
+  el.style.scale=((.82+.18*e)*(1+.09*outP)).toFixed(4);
+  el.style.translate='0 '+(((1-e)*90)-outP*34).toFixed(1)+'px';
+  el.style.rotate=(dir*(1-e)*5+dir*outP*-3).toFixed(2)+'deg';
+  el.style.filter='blur('+(((1-e)*10)+outP*8).toFixed(1)+'px)';
 }
+/* iris: each section opens like a lens as it arrives */
+var irisEls=$('section>.wrap');
+function applyIris(el,vh){
+  var r=el.parentNode.getBoundingClientRect();
+  var p=clamp((vh*.92-r.top)/(vh*.55),0,1);
+  if(p>=.999){if(el._i){el.style.clipPath='';el._i=0}return}
+  el._i=1;var rad=(Math.pow(p,.8)*150).toFixed(1);
+  el.style.clipPath='circle('+rad+'% at 50% 28%)';
+}
+/* scene bursts when a new section takes over the screen */
+var sceneEls=['#top','#projects','#about','#skills','#publications','#contact'].map(function(s){return D.querySelector(s)}).filter(Boolean);
+var activeScene=0,B=[];
+function burst(strong){
+  if(reduce)return;
+  fl=Math.max(fl,strong?.8:.55);
+  var n=strong?110:70;
+  for(var i=0;i<n;i++){var a=Math.random()*6.283,sp=(5+Math.random()*(strong?24:16))*dpr;
+    B.push({x:W/2+Math.cos(a)*30*dpr,y:H*.45+Math.sin(a)*30*dpr,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,l:1,s:(Math.random()*1.8+.6)*dpr})}
+}
+function pulseTitle(sec){var h=sec&&sec.querySelector('h2');if(!h||reduce)return;h.classList.remove('pulse');void h.offsetWidth;h.classList.add('pulse');setTimeout(function(){h.classList.remove('pulse')},1400)}
+/* cinematic glide for nav links, buttons and the photo */
+var gliding=false;
+function glide(target){
+  if(!target)return;
+  var y0=scrollY,y1=Math.max(0,target.getBoundingClientRect().top+y0-58);
+  if(reduce){scrollTo(0,y1);return}
+  var dist=Math.abs(y1-y0),dur=clamp(700+dist*.35,900,2000),s=performance.now();gliding=true;
+  (function step(t){var p=clamp((t-s)/dur,0,1),e=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;
+    scrollTo(0,y0+(y1-y0)*e);if(p<1)requestAnimationFrame(step);else gliding=false})(s)
+}
+D.documentElement.style.scrollBehavior='auto';
+$('a[href^="#"]').forEach(function(a){a.addEventListener('click',function(e){var id=a.getAttribute('href');var tg=id==='#top'?D.body:D.querySelector(id);if(!tg)return;e.preventDefault();glide(id==='#top'?{getBoundingClientRect:function(){return{top:-scrollY+58}}}:tg)})});
+var ph=D.querySelector('.portrait');
+if(ph){var go2=function(){burst(true);glide(D.querySelector('#projects'))};
+  ph.addEventListener('click',go2);ph.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();go2()}})}
 /* embers with scroll "warp" streaks */
 var c=D.getElementById('embers'),x=c.getContext('2d'),W,H,dpr=Math.min(devicePixelRatio||1,2),P=[];
 function size(){W=c.width=innerWidth*dpr;H=c.height=innerHeight*dpr}
@@ -464,6 +508,9 @@ function frame(){
   var y=scrollY,dy=y-lastY;lastY=y;vel+=(dy-vel)*.16;
   var vh=innerHeight;
   for(var i=0;i<items.length;i++)applyFx(items[i],vh);
+  if(!reduce)for(var q=0;q<irisEls.length;q++)applyIris(irisEls[q],vh);
+  var cs=0;for(var k2=0;k2<sceneEls.length;k2++){if(sceneEls[k2].getBoundingClientRect().top<vh*.45)cs=k2}
+  if(cs!==activeScene){activeScene=cs;burst(false);pulseTitle(sceneEls[cs])}
   var tgt=reduce?0:clamp(Math.abs(vel)/55,0,.6);fl+=(tgt-fl)*.12;
   if(flashEl)flashEl.style.opacity=fl.toFixed(3);
   var max=D.documentElement.scrollHeight-vh;if(prog)prog.style.transform='scaleX('+(max>0?clamp(y/max,0,1):0).toFixed(4)+')';
@@ -471,6 +518,8 @@ function frame(){
   navLinks.forEach(function(a,k){a.classList.toggle('on',k===cur)});
   depthFrame(y,vel);
   x.clearRect(0,0,W,H);
+  for(var bi=B.length-1;bi>=0;bi--){var b=B[bi];b.x+=b.vx;b.y+=b.vy;b.vx*=.965;b.vy*=.965;b.l-=.017;if(b.l<=0){B.splice(bi,1);continue}
+    x.strokeStyle='rgba(255,'+(160+Math.floor(b.l*60))+','+(120+Math.floor(b.l*50))+','+b.l.toFixed(2)+')';x.lineWidth=b.s;x.shadowBlur=10*dpr;x.shadowColor='rgba(233,116,81,.9)';x.beginPath();x.moveTo(b.x,b.y);x.lineTo(b.x-b.vx*2.2,b.y-b.vy*2.2);x.stroke()}
   var fast=Math.abs(vel)>5;
   for(var i=0;i<P.length;i++){var p=P[i];
     var a=p.a;x.shadowBlur=8*dpr;x.shadowColor='rgba(233,116,81,.8)';
